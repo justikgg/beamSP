@@ -43,6 +43,9 @@ def test_defaults_for_every_method():
         ("gbr", {"subsample": 1.01}),
         ("gbr", {"min_samples_leaf": 0}),
         ("gbr", {"min_samples_leaf": 1.5}),
+        ("bio_cmaes", {"sigma0": -0.1}),
+        ("bio_cmaes", {"normalize_search": "yes"}),
+        ("bio_cmaes", {"boundary_penalty": 1}),
         ("ridge", {"unknown": 1}),
     ],
 )
@@ -119,6 +122,53 @@ def test_bio_fixed_parameters():
     assert result.metadata["model_config"]["bio_pso_fixed"]["fixed_exponents"] == {
         "x1": 1
     }
+
+
+def test_cmaes_editor_passes_step_and_boundary_settings_to_optimizer():
+    import cma
+    from PyQt6.QtWidgets import QApplication
+
+    from entrypoint.method_parameters import MethodParameters
+
+    app = QApplication.instance() or QApplication([])
+    panel = MethodParameters(["bio_cmaes"])
+    panel._editors["maxiter"].setValue(3)
+    panel._editors["sigma0"].setValue(0.15)
+    panel._editors["normalize_search"].setChecked(True)
+    panel._editors["boundary_penalty"].setChecked(True)
+    ds = dynamic()
+    X = ds.frame[ds.schema.features].to_numpy()
+    model = configured_model("bio_cmaes", panel.snapshot(["bio_cmaes"])["bio_cmaes"])
+    model.configure_features(ds.schema.features, ds.schema)
+
+    with patch.object(
+        cma, "CMAEvolutionStrategy", wraps=cma.CMAEvolutionStrategy
+    ) as strategy:
+        model.fit(X, ds.frame["target_a"].to_numpy())
+
+    start, step, options = strategy.call_args.args
+    assert start == [0.5] * 9
+    assert step == 0.15
+    assert options["bounds"] == [0.0, 1.0]
+    assert options["BoundaryHandler"] is cma.BoundPenalty
+    assert np.isfinite(model.predict(X)).all()
+    panel.close()
+    app.processEvents()
+
+
+@pytest.mark.parametrize("normalize_search", [False, True])
+def test_cmaes_penalty_keeps_best_coefficients_in_original_bounds(normalize_search):
+    from core.models.bioinspired.optimizers import cmaes
+
+    coefficients = cmaes(
+        lambda x: float((x[0] - 25.0) ** 2),
+        [(-20.0, 20.0)],
+        seed=1337,
+        maxiter=80,
+        normalize_search=normalize_search,
+        boundary_penalty=True,
+    )
+    assert 19.99 < coefficients[0] <= 20.0
 
 
 def test_workbook_preserves_source_and_snapshot(tmp_path):
