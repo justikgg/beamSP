@@ -36,3 +36,4 @@ jobs:
         with:
           name: ${{ github.ref_name == 'v0.18.0' && 'ability to add datasets with new parameters + LogLinearLS, LogLinearLS TRF' || github.ref_name }}
           files: dist/beam-gui-windows-x64.exe
+          fail_on_unmatched_files: true

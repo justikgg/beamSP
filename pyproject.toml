@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "beam-sp"
-version = "0.18.0"
+version = "0.18.2"
 description = "Восстановление вклада двутавра Qдв методами ML и биоинспирированной оптимизации"
 requires-python = ">=3.12"
 dependencies = [
