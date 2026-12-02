@@ -21,6 +21,8 @@ LABELS = {
     "n_estimators": "Количество деревьев",
     "max_depth": "Глубина деревьев",
     "learning_rate": "Скорость обучения",
+    "subsample": "Доля подвыборки (0 < доля ≤ 1)",
+    "min_samples_leaf": "Минимум образцов в листе",
     "hidden": "Размеры скрытых слоёв",
     "epochs": "Эпохи",
     "lr": "Скорость обучения",
@@ -125,7 +127,7 @@ def validate_parameters(name: str, values: dict[str, Any]) -> dict[str, Any]:
                 valid = isfinite(value) and (
                     value >= 0 if key in zero_allowed else value > 0
                 )
-                if key in {"l1_ratio", "mutation_rate", "recombination"}:
+                if key in {"l1_ratio", "mutation_rate", "recombination", "subsample"}:
                     valid = valid and value <= 1
                 if key == "elite_frac":
                     valid = valid and value < 1

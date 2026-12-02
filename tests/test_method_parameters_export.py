@@ -39,6 +39,10 @@ def test_defaults_for_every_method():
         ("bio_pso", {"w_lo": 1, "w_hi": 0.2}),
         ("bio_ga", {"elite_frac": 1}),
         ("knn", {"weights": "bad"}),
+        ("gbr", {"subsample": 0}),
+        ("gbr", {"subsample": 1.01}),
+        ("gbr", {"min_samples_leaf": 0}),
+        ("gbr", {"min_samples_leaf": 1.5}),
         ("ridge", {"unknown": 1}),
     ],
 )
@@ -67,6 +71,39 @@ def test_settings_reach_each_fold_and_metadata():
     assert len(calls) == 5  # four held-out groups and final fit
     assert all(values["alpha"] == 7 for values in calls)
     assert result.metadata["model_config"]["ridge"]["parameters"]["alpha"] == 7
+
+
+def test_gbr_sampling_settings_reach_estimator_and_tuning_editor():
+    from PyQt6.QtWidgets import QApplication
+
+    from entrypoint.method_parameters import MethodParameters
+
+    app = QApplication.instance() or QApplication([])
+    panel = MethodParameters(["gbr"])
+    defaults = panel.snapshot(["gbr"])["gbr"]
+    assert defaults["subsample"] == 1.0
+    assert defaults["min_samples_leaf"] == 1
+
+    panel._editors["subsample"].setValue(0.7)
+    panel._editors["min_samples_leaf"].setValue(3)
+    model = configured_model("gbr", panel.snapshot(["gbr"])["gbr"])
+    params = model._m.get_params()
+    assert params["subsample"] == 0.7
+    assert params["min_samples_leaf"] == 3
+
+    panel.tune_mode.setChecked(True)
+    _, start, stop, step, *_ = panel._tune_editors["subsample"]
+    start.setValue(0.5)
+    stop.setValue(1.0)
+    step.setValue(0.25)
+    _, start, stop, step, *_ = panel._tune_editors["min_samples_leaf"]
+    stop.setValue(3)
+    step.setValue(1)
+    grid = panel.tuning_snapshot(["gbr"])["gbr"]
+    assert grid["subsample"] == [0.5, 0.75, 1.0]
+    assert grid["min_samples_leaf"] == [1, 2, 3]
+    panel.close()
+    app.processEvents()
 
 
 def test_bio_fixed_parameters():
