@@ -274,6 +274,32 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(set(w._last_result.metrics),{'target_a'})
         self.assertTrue(w._export_btn.isEnabled())
 
+    def test_pinn_downward_mapping_penalizes_growth(self):
+        import numpy as np
+        from torch import nn
+
+        from core.models.neural.pinn import PINNModel
+
+        panel = self.window._dataset_panel
+        row = next(i for i, spec in enumerate(panel._column_specs) if spec.name == 'a_h0')
+        direction = panel._columns_table.cellWidget(row, 8)
+        self.assertEqual(direction.currentData(), 0)
+        X = np.linspace(1.0, 4.0, 16).reshape(-1, 1)
+        y = 10.0 + X.ravel()
+        baseline = PINNModel(hidden=(8,), epochs=120, phys_weight=5.0)
+        baseline.configure_features(['a_h0'], panel.dataset.schema).fit(X, y)
+
+        direction.setCurrentIndex(direction.findData(-1))
+        self.assertTrue(panel.apply_roles())
+        self.assertEqual(panel.dataset.schema.spec('a_h0').monotonic, -1)
+        constrained = PINNModel(hidden=(8,), epochs=120, phys_weight=5.0)
+        constrained.configure_features(['a_h0'], panel.dataset.schema).fit(X, y)
+        self.assertIsInstance(constrained._net.net[1], nn.Tanh)
+        baseline_growth = np.diff(baseline.predict(X[[0, -1]]))[0]
+        constrained_growth = np.diff(constrained.predict(X[[0, -1]]))[0]
+        self.assertGreater(baseline_growth, 0.0)
+        self.assertLess(constrained_growth, baseline_growth)
+
     def test_new_column_with_existing_mapping_is_visible_and_selectable(self):
         ds=dynamic()
         save_schema(ds.schema,self.path)
